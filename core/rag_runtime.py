@@ -56,7 +56,7 @@ else:
         groq_api_key=GROQ_API_KEY,
         model_name=MODEL_NAME,
         temperature=0.1,
-        max_tokens=1024,
+        max_tokens=2048,
     )
 
 # =====================================================
@@ -76,14 +76,12 @@ STRICT GUIDELINES:
 4. DO NOT add information that is not present in the context.
 5. If context is insufficient, say: "The provided context doesn't contain enough information to answer this question."
 6. Use clear, educational language.
-7. When you write mathematical expressions, always format them as LaTeX in Markdown:
-   - Use `$...$` for inline math embedded within a sentence.
-   - Use `$$...$$` ONLY for display/block equations, and they MUST be on their own separate lines.
-   - NEVER put standard English text or multiple `$$` blocks on the same line.
-   - Example:
-     The formula is:
-     $$ f(x) = \\frac{{1}}{{\\sigma \\sqrt{{2\\pi}}}} e^{{-\\frac{{(x-\\mu)^2}}{{2\\sigma^2}}}} $$
-8. Do not break a single formula across multiple lines; rewrite it as one clean LaTeX expression.
+
+STRICT LATEX FORMATTING RULES:
+- ALWAYS use standard Markdown math delimiters: inline math MUST use single dollar signs ($x = 5$), block math MUST use double dollar signs ($$ x = 5 $$).
+- NEVER use TeX brackets like \\( ... \\) or \\[ ... \\].
+- For environments like \\begin{{cases}} or \\begin{{aligned}}, ALWAYS wrap the entire block inside $$ ... $$.
+- ALWAYS close a $$ block with $$, never a single $.
 
 STUDENT QUESTION:
 {question}

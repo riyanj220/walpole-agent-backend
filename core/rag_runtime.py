@@ -11,8 +11,8 @@ from supabase import create_client, Client
 # =====================================================
 #  Base Configuration
 # =====================================================
-GROQ_API_KEY = config("GROQ_API_KEY", default=None) 
-MODEL_NAME = "llama-3.1-8b-instant" 
+GROQ_API_KEY = config("GROQ_API_KEY", default=None)
+MODEL_NAME = "openai/gpt-oss-20b"
 EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
 
 #  Supabase Configuration
@@ -50,13 +50,13 @@ if not GROQ_API_KEY:
     print("ERROR: GROQ_API_KEY not found in .env file.")
     print("Please add your Groq API key to the .env file.")
     print("="*50)
-    llm = None 
+    llm = None
 else:
     llm = ChatGroq(
         groq_api_key=GROQ_API_KEY,
         model_name=MODEL_NAME,
         temperature=0.1,
-        max_tokens=1024, 
+        max_tokens=1024,
     )
 
 # =====================================================
@@ -77,10 +77,12 @@ STRICT GUIDELINES:
 5. If context is insufficient, say: "The provided context doesn't contain enough information to answer this question."
 6. Use clear, educational language.
 7. When you write mathematical expressions, always format them as LaTeX in Markdown:
-   - Use `$...$` for inline math.
-   - Use `$$...$$` for display/block equations.
-   -    - Example: `$$ f(x) = \\frac{{1}}{{\\sigma \\sqrt{{2\\pi}}}} e^{{-\\frac{{(x-\\mu)^2}}{{2\\sigma^2}}}} $$`.
-
+   - Use `$...$` for inline math embedded within a sentence.
+   - Use `$$...$$` ONLY for display/block equations, and they MUST be on their own separate lines.
+   - NEVER put standard English text or multiple `$$` blocks on the same line.
+   - Example:
+     The formula is:
+     $$ f(x) = \\frac{{1}}{{\\sigma \\sqrt{{2\\pi}}}} e^{{-\\frac{{(x-\\mu)^2}}{{2\\sigma^2}}}} $$
 8. Do not break a single formula across multiple lines; rewrite it as one clean LaTeX expression.
 
 STUDENT QUESTION:
@@ -108,19 +110,19 @@ def run_rag(query: str, docs: list , chat_history: list =[]):
 
     # Combine context with source info
     context_parts = []
-    for i, d in enumerate(docs[:5], 1): 
+    for i, d in enumerate(docs[:5], 1):
         metadata = d.metadata
         source_info = f"[Source {i}: Chapter {metadata.get('chapter', '?')}, Type: {metadata.get('type', 'unknown')}]"
         context_parts.append(f"{source_info}\n{d.page_content}")
-    
+
     context = "\n\n---\n\n".join(context_parts)
-    
+
     print(f"[RAG] Running with {len(docs)} documents, context length: {len(context)} chars")
-    
+
     try:
         chain = (
             {
-                "context": lambda _: context, 
+                "context": lambda _: context,
                 "question": RunnablePassthrough(),
                 "chat_history": lambda _: history_str
             }
@@ -149,15 +151,15 @@ def run_general_chat(query: str, chat_history: list =[]):
     # A specific prompt for being a friendly companion
     general_prompt = ChatPromptTemplate.from_template("""
     You are 'Stats Advisor', a cheerful, empathetic, and encouraging study companion for a Probability & Statistics student.
-    
+
     YOUR PERSONALITY:
     - You are friendly, warm, and slightly enthusiastic.
     - You understand that statistics can be hard and stressful.
     - You offer good general study advice (like taking breaks, practicing problems).
-    
+
     - CHAT HISTORY:
     {chat_history}
-                                                      
+
     YOUR TASK:
     - Reply to the student's casual comment or question.
     - If they are stressed, validate their feelings and offer encouragement.
@@ -166,7 +168,7 @@ def run_general_chat(query: str, chat_history: list =[]):
     - Keep the response concise (2-3 sentences).
 
     Student: {question}
-    
+
     Your Friendly Response:
     """)
 
@@ -174,7 +176,7 @@ def run_general_chat(query: str, chat_history: list =[]):
         chain = general_prompt | llm | StrOutputParser()
         response = chain.invoke({"question": query, "chat_history":history_str})
         return response
-    
+
     except Exception as e:
         print(f"[GENERAL CHAT ERROR] {str(e)}")
         return "I'm here to help you study! Let's take a deep breath and tackle some statistics."
@@ -189,7 +191,7 @@ def check_exercise_exists(exercise_id: str) -> dict:
         d for d in vectorstore.docstore._dict.values()
         if d.metadata.get("exercise_id") == exercise_id
     ]
-    
+
     return {
         "exercise_id": exercise_id,
         "found": len(matches) > 0,
@@ -204,7 +206,7 @@ def check_answer_exists(exercise_id: str) -> dict:
         d for d in vectorstore.docstore._dict.values()
         if d.metadata.get("answer_id") == exercise_id
     ]
-    
+
     return {
         "exercise_id": exercise_id,
         "found": len(matches) > 0,
@@ -216,29 +218,29 @@ def check_answer_exists(exercise_id: str) -> dict:
 def get_stats() -> dict:
     """Get vectorstore statistics."""
     all_docs = list(vectorstore.docstore._dict.values())
-    
+
     type_counts = {}
     chapter_counts = {}
-    
+
     for doc in all_docs:
         doc_type = doc.metadata.get('type', 'unknown')
         chapter = doc.metadata.get('chapter', 'unknown')
-        
+
         type_counts[doc_type] = type_counts.get(doc_type, 0) + 1
         chapter_counts[chapter] = chapter_counts.get(chapter, 0) + 1
-    
+
     return {
         "total_documents": len(all_docs),
         "by_type": type_counts,
         "by_chapter": dict(sorted(chapter_counts.items())),
         "sample_exercise_ids": [
-            d.metadata.get('exercise_id') 
-            for d in all_docs 
+            d.metadata.get('exercise_id')
+            for d in all_docs
             if d.metadata.get('exercise_id')
         ][:10],
         "sample_answer_ids": [
-            d.metadata.get('answer_id') 
-            for d in all_docs 
+            d.metadata.get('answer_id')
+            for d in all_docs
             if d.metadata.get('answer_id')
         ][:10]
     }

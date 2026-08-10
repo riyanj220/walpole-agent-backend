@@ -13,7 +13,7 @@ from supabase import create_client, Client
 # =====================================================
 GROQ_API_KEY = config("GROQ_API_KEY", default=None)
 MODEL_NAME = "openai/gpt-oss-20b"
-EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
+EMBEDDING_MODEL = "/opt/models/bge-base-en-v1.5"
 
 #  Supabase Configuration
 SUPABASE_URL = config("SUPABASE_URL", default=None)
@@ -36,7 +36,7 @@ def load_vectorstore():
     """Load FAISS vector store from /data/walpole"""
     data_dir = Path(__file__).resolve().parent / "data"
     out_path = str(data_dir / "walpole")
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
+    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL,model_kwargs={"device": "cpu"},)
     return FAISS.load_local(out_path, embeddings, allow_dangerous_deserialization=True)
 
 vectorstore = load_vectorstore()

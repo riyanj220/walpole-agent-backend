@@ -1,37 +1,37 @@
-# 1. Base Image
-# Use an official, lightweight Python image
 FROM python:3.11-slim-bookworm
 
-# 2. Set Environment Variables
-# Prevents Python from writing .pyc files and buffers output
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV UV_NO_DEV=1
+ENV UV_LINK_MODE=copy
 
-# 3. Set Work Directory
 WORKDIR /app
 
-# 4. Install Dependencies
-# Copy only the requirements file first to leverage Docker cache
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /uvx /bin/
 
-# 5. Copy Your Project
-# This copies ALL your code, including your 'core' app
-# and, most importantly, your 'core/data/walpole' FAISS index
+COPY pyproject.toml uv.lock ./
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync \
+    --locked \
+    --no-default-groups \
+    --no-install-project
+
+# Download the exact embedding model used by the existing FAISS index.
+RUN /app/.venv/bin/python - <<'PY'
+from huggingface_hub import snapshot_download
+
+snapshot_download(
+    repo_id="BAAI/bge-base-en-v1.5",
+    revision="b4595376fce1812665312d0557400026cdeb7739",
+    local_dir="/opt/models/bge-base-en-v1.5",
+)
+PY
+
 COPY . .
 
-# 6. Create Static Directory (so Django sees it)
-# RUN mkdir -p /app/static
+ENV PATH="/app/.venv/bin:$PATH"
 
-# 6. Collect Static Files
-# Gathers all static files (CSS, JS) into one directory for Nginx
-# RUN python manage.py collectstatic --noinput || true
-
-# Port 8000 is now an internal port for Gunicorn
-# Nginx will talk to this port.
 EXPOSE 8000
 
-# 7. Run the Application
-# START THE PRODUCTION SERVER (Gunicorn)
-# !!! IMPORTANT: Replace 'your_project_name' with your actual project name (the one with wsgi.py)
-CMD ["gunicorn", "--bind", "0.0.0.0:8000","--timeout","120", "backend.wsgi:application"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--timeout", "120", "backend.wsgi:application"]

@@ -13,7 +13,15 @@ from supabase import create_client, Client
 # =====================================================
 GROQ_API_KEY = config("GROQ_API_KEY", default=None)
 MODEL_NAME = "openai/gpt-oss-20b"
-EMBEDDING_MODEL = "/opt/models/bge-base-en-v1.5"
+_DEFAULT_LOCAL_EMBEDDING_MODEL = "/opt/models/bge-base-en-v1.5"
+EMBEDDING_MODEL = config(
+    "EMBEDDING_MODEL",
+    default=(
+        _DEFAULT_LOCAL_EMBEDDING_MODEL
+        if Path(_DEFAULT_LOCAL_EMBEDDING_MODEL).exists()
+        else "BAAI/bge-base-en-v1.5"
+    ),
+)
 
 #  Supabase Configuration
 SUPABASE_URL = config("SUPABASE_URL", default=None)

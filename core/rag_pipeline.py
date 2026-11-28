@@ -11,7 +11,9 @@ from decouple import config
 
 os.environ["LANGCHAIN_TRACING_V2"] = config("LANGSMITH_TRACING_V2", default="false")
 os.environ["LANGCHAIN_ENDPOINT"] = config("LANGSMITH_ENDPOINT", default="https://eu.api.smith.langchain.com")
-os.environ["LANGCHAIN_API_KEY"] = config("LANGSMITH_API_KEY")
+_langsmith_api_key = config("LANGSMITH_API_KEY", default="")
+if _langsmith_api_key:
+    os.environ["LANGCHAIN_API_KEY"] = _langsmith_api_key
 os.environ["LANGCHAIN_PROJECT"] = config("LANGSMITH_PROJECT", default="pr-brief-electrocardiogram-6")
 
 
@@ -23,12 +25,12 @@ import re
 from langsmith import traceable
 from langsmith import Client
 
-client = Client()
-
 try:
-    if not client.has_project(project_name="pr-brief-electrocardiogram-6"):
-        client.create_project(project_name="pr-brief-electrocardiogram-6")
-        print("Successfully created LangSmith project.")
+    if _langsmith_api_key:
+        client = Client()
+        if not client.has_project(project_name="pr-brief-electrocardiogram-6"):
+            client.create_project(project_name="pr-brief-electrocardiogram-6")
+            print("Successfully created LangSmith project.")
 except Exception as e:
     print(f"Project check failed: {e}")
 

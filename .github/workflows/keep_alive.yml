@@ -1,15 +1,27 @@
-name: Supabase Keep Alive
+name: Keep Alive
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 on:
   schedule:
-    - cron: "0 0 */3 * *" # Runs every 3 days
-  workflow_dispatch: # Allows you to click 'Run workflow' manually to test it
+    - cron: "0 6 * * *" # Runs once a day at 06:00 UTC
+  workflow_dispatch: # Allows manual testing from the Actions tab
 
 jobs:
-  ping:
+  ping-huggingface-space:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Hugging Face Space health endpoint
+        run: |
+          curl -fsSL \
+            --max-time 90 \
+            --retry 3 \
+            --retry-delay 25 \
+            --retry-all-errors \
+            "https://riyan213-walpole-agent-backend.hf.space/health/"
+
+  ping-supabase:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -21,12 +33,10 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        # pip install: Installs the requests library needed for the API calls.
         run: pip install requests
 
-      - name: Run keep alive script
+      - name: Run Supabase keep alive script
         env:
-          # These must match the names you saved in GitHub Repo Settings > Secrets
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python supabase_keep_alive.py

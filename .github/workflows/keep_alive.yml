@@ -1,0 +1,55 @@
+name: Keep Space & Repo Alive
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keep-alive:
+    name: Ping HF Space & Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Wake / ping Hugging Face Space
+        run: |
+          curl -fsS --max-time 90 "https://riyan213-walpole-agent-backend.hf.space/health/" || true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Supabase keep-alive (if configured)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -n "${SUPABASE_URL}" ] && [ -n "${SUPABASE_SERVICE_KEY}" ] && [ -f "supabase_keep_alive.py" ]; then
+            pip install --quiet requests
+            python supabase_keep_alive.py
+          else
+            echo "Supabase secrets not configured; skipping."
+          fi
+
+      - name: Monthly repository heartbeat commit
+        if: github.event.schedule == '0 3 1 * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p .github
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/keepalive.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: monthly keepalive heartbeat [skip ci]"
+            git push
+          fi
